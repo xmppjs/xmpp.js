@@ -224,6 +224,9 @@ class Connection extends EventEmitter {
     await this.connect(service);
 
     const promiseOnline = promise(this, "online");
+    // If open() rejects, start() rejects with its error and promiseOnline is
+    // never returned to a caller who could handle its rejection.
+    promiseOnline.catch(() => {});
 
     await this.open({ domain, lang });
 
