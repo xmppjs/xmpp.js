@@ -21,12 +21,14 @@ export function setupStreamFeature({
         await resumed(element);
         return;
         // If resumption fails, continue with session establishment
-      } catch {
-        failed();
-      }
+      } catch {}
     }
 
     // Enabling
+
+    // The previous session, if any, cannot be resumed:
+    // fail its unacknowledged stanzas and reset the state before enabling a new one
+    failed();
 
     // Resource binding first
     await next();
