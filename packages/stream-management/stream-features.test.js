@@ -392,3 +392,48 @@ test("enable - outbound stanza - enabled", async () => {
   expect(entity.streamManagement.outbound_q).toHaveLength(1);
   expect(entity.streamManagement.enabled).toBe(true);
 });
+
+test("enable - fails the queue of a previous session that cannot be resumed", async () => {
+  const { entity } = mockClient();
+  const sm = entity.streamManagement;
+
+  // Previous session: enabled without id, so it cannot be resumed
+  sm.inbound = 42;
+  sm.outbound = 3;
+  sm.outbound_q = [
+    { stanza: <message id="a" />, stamp: "1990-01-01T00:00:00Z" },
+  ];
+
+  const failures = [];
+  sm.on("fail", (stanza) => failures.push(stanza.attrs.id));
+  const errors = [];
+  entity.on("error", (err) => errors.push(err));
+
+  entity.mockInput(
+    <features xmlns="http://etherx.jabber.org/streams">
+      <sm xmlns="urn:xmpp:sm:3" />
+    </features>,
+  );
+
+  expect(await entity.catchOutgoing()).toEqual(
+    <enable xmlns="urn:xmpp:sm:3" resume="true" />,
+  );
+
+  expect(failures).toEqual(["a"]);
+  expect(sm.outbound).toBe(0);
+  expect(sm.outbound_q).toBeEmpty();
+
+  entity.mockInput(<enabled xmlns="urn:xmpp:sm:3" />);
+  await tick();
+
+  expect(errors).toBeEmpty();
+  expect(sm.enabled).toBe(true);
+  expect(sm.inbound).toBe(0);
+
+  entity.mockInput(<message />);
+  entity.mockInput(<r xmlns="urn:xmpp:sm:3" />);
+
+  expect(await entity.catchOutgoing()).toEqual(
+    <a xmlns="urn:xmpp:sm:3" h="1" />,
+  );
+});
